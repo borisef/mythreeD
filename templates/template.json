@@ -1,0 +1,21 @@
+{"info": {"description": "COCO 2017 Dataset"},
+"images":
+[{
+"file_name": "000000555050.jpg",
+"height": 512,
+"width": 512,
+"id": 0}],
+"annotations":
+[{"segmentation": [],
+  "num_keypoints": 0,
+  "area": 0,
+  "iscrowd": 0,
+  "keypoints": [],
+  "image_id": 0,
+  "bbox": [0,0,512,512], "category_id": 1,
+  "id": 0}],
+"categories":
+[{"supercategory": "fixed_wing", "id": 0, "name": "fixed_wing", "keypoints": ["kpt1", "kpt2", "kpt3"], "skeleton": [1,2]},
+{"supercategory": "drone", "id": 1, "name": "drone", "keypoints": ["kpt1"], "skeleton": []}]
+
+}

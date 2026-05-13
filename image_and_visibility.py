@@ -34,6 +34,9 @@ def compute_largest_vertex_distance(mesh_file):
     # Get the vertices as a NumPy array
     vertices = mesh.vertices
 
+    NV = vertices.shape[0]
+    jump = int(NV / 1000)
+    vertices = vertices[::jump,:]
     # Compute the pairwise distances using broadcasting for efficiency
     diff = vertices[:, np.newaxis, :] - vertices[np.newaxis, :, :]
     distances = np.linalg.norm(diff, axis=2)
@@ -529,89 +532,95 @@ def project_points(vertices, camera_matrix, rvec, tvec):
 
 
 def render_image(projected_points, image_size):
+    #render each vertex as circle (slow)
     # Create a blank image
-    image = np.zeros((image_size[1], image_size[0], 3), dtype=np.uint8)
+    MAX_POINTS = 2000
 
+    image = np.zeros((image_size[1], image_size[0], 3), dtype=np.uint8)
+    jump = int(0.5 + len(projected_points)/MAX_POINTS)
     # Draw points on the image
-    for point in projected_points:
+    for point in projected_points[::jump,:]:
         cv2.circle(image, (int(point[0]), int(point[1])), radius=2, color=(255, 255, 255), thickness=-1)
 
     return image
 
 
-# Parameters
-width = height = 400
-obj_file = "/home/borisef/projects/pytorch3D/data/cow_mesh/cow1.obj"
-#camera_matrix = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])  # Intrinsic matrix
-camera_matrix = np.array([[1145.915590, 0, 200], [0, 1145.915590, 200], [0, 0, 1]], dtype=np.float32)
-rvec = np.array([0, 0, 0.1], dtype = np.float32)  # Rotation vector
-tvec = np.array([0, 0, 15], dtype = np.float32)  # Translation vector
-image_size = (width, height)  # Image width and height
+if __name__ == "__main__":
+    # Parameters
+    width = height = 400
+    #obj_file = "/home/borisef/projects/pytorch3D/data/cow_mesh/cow1.obj"
+    obj_file = "/home/borisef/projects/pytorch3D/data/bixler/bixler.obj"
+    #camera_matrix = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])  # Intrinsic matrix
+    camera_matrix = np.array([[1145.915590, 0, 200], [0, 1145.915590, 200], [0, 0, 1]], dtype=np.float32)
+    rvec = np.array([0, 0, 0.1], dtype = np.float32)  # Rotation vector
+    tvec = np.array([0, 0, 35], dtype = np.float32)  # Translation vector
+    image_size = (width, height)  # Image width and height
 
-kpts3D = {  'Nose':[0, 0.376,-0.648],
-            'Tail':[0, -0.09, 1.04],
-            'Leg_front_left':[-0.23, -0.733,0.026],
-            'Leg_front_right':[ 0.23, -0.718, -0.039],
-            'Ear_right': [0.46, 0.73, -0.23],
-            'Ear_left': [-0.46, 0.73, -0.23],
-            'stam':[0.2,0.2,-1],
-            'stam1': [0.2, 0.21, -1]
-              }
-kpt_color = [0,0,1]
-kpt_radius = 0.1
-
-
-
-bb = compute_object_bounding_box(obj_file, camera_matrix, rvec, tvec, image_size)
-#(x_min, y_min, x_max, y_max)
-L = max(bb[2] - bb[0],bb[3] - bb[1])
-print(bb)
-print(L)
+    kpts3D = {  'Nose':[0, 0.376,-0.648],
+                'Tail':[0, -0.09, 1.04],
+                'Leg_front_left':[-0.23, -0.733,0.026],
+                'Leg_front_right':[ 0.23, -0.718, -0.039],
+                'Ear_right': [0.46, 0.73, -0.23],
+                'Ear_left': [-0.46, 0.73, -0.23],
+                'stam':[0.2,0.2,-1],
+                'stam1': [0.2, 0.21, -1],
+                'stam2': [3.2, 3.21, 1]
+                  }
+    kpt_color = [0,0,1]
+    kpt_radius = 0.1
 
 
-dd = compute_largest_vertex_distance(obj_file)
-kpt_radius = dd/5 #automatic radius
 
-# Process
-vertices = load_mesh(obj_file)
-projected_points = project_points(vertices, camera_matrix, rvec, tvec)
-rendered_image = render_image(projected_points, image_size)
-
-# Display or save the result
-# cv2.imshow("Rendered Image", rendered_image)
-# cv2.waitKey(0)
-# cv2.destroyAllWindows()
-cv2.imwrite("/home/borisef/projects/pytorch3D/data/output/rendered_image_v.png", rendered_image)
-
-output_im_path = "/home/borisef/projects/pytorch3D/data/output/rendered_image_v1.png"
-# Render the mesh
-if(1):
-    rendered_image = render_mesh_with_keypoints_with_shading(obj_file, camera_matrix, rvec, tvec, image_size, kpts3D= kpts3D, kpt_radius=kpt_radius,kpt_color = kpt_color)
-    cv2.imwrite(output_im_path, rendered_image)
+    bb = compute_object_bounding_box(obj_file, camera_matrix, rvec, tvec, image_size)
+    #(x_min, y_min, x_max, y_max)
+    L = max(bb[2] - bb[0],bb[3] - bb[1])
+    print(bb)
+    print(L)
 
 
-for i,k in enumerate(kpts3D):
+    dd = compute_largest_vertex_distance(obj_file)
+    kpt_radius = dd/5 #automatic radius
 
-    visibility = compute_visibility(
-        obj_file=obj_file,
-        camera_matrix=camera_matrix,
-        rvec=rvec,  # No rotation
-        tvec=tvec,  # Camera at (0, 0, 5)
-        image_size=image_size,
-        one_keypoint=kpts3D[k],
-        kpt_radius=kpt_radius, #TODO: compute auto 0.1 of size of object
-        kpt_color=[0, 0, 1],  # Red color
-        output_image="/home/borisef/projects/pytorch3D/data/output/debug_image.png"
-    )
-    projected_point = project_points(np.array(kpts3D[k]), camera_matrix, rvec, tvec)
+    # Process
+    vertices = load_mesh(obj_file)
+    projected_points = project_points(vertices, camera_matrix, rvec, tvec)
+    rendered_image = render_image(projected_points, image_size)
 
-    print("Visibility:", visibility)
-    projected_point[0][0] = image_size[0] - projected_point[0][0]
-    projected_point[0][1] = image_size[1] - projected_point[0][1]
-    kpts3D[k] = [kpts3D[k], projected_point[0].tolist(),visibility, mycolors[i]]
+    # Display or save the result
+    # cv2.imshow("Rendered Image", rendered_image)
+    # cv2.waitKey(0)
+    # cv2.destroyAllWindows()
+    cv2.imwrite("/home/borisef/projects/pytorch3D/data/output/rendered_image_v.png", rendered_image)
 
-print(kpts3D)
-output_im_path_with_markers = "/home/borisef/projects/pytorch3D/data/output/rendered_image_markers.png"
-#draw_keypoints(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
-draw_keypoints_extended(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
-#draw_keypoints_extended1(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
+    output_im_path = "/home/borisef/projects/pytorch3D/data/output/rendered_image_v1.png"
+    # Render the mesh
+    if(1):
+        rendered_image = render_mesh_with_keypoints_with_shading(obj_file, camera_matrix, rvec, tvec, image_size, kpts3D= kpts3D, kpt_radius=kpt_radius,kpt_color = kpt_color)
+        cv2.imwrite(output_im_path, rendered_image)
+
+
+    for i,k in enumerate(kpts3D):
+
+        visibility = compute_visibility(
+            obj_file=obj_file,
+            camera_matrix=camera_matrix,
+            rvec=rvec,  # No rotation
+            tvec=tvec,  # Camera at (0, 0, 5)
+            image_size=image_size,
+            one_keypoint=kpts3D[k],
+            kpt_radius=kpt_radius, #TODO: compute auto 0.1 of size of object
+            kpt_color=[0, 0, 1],  # Red color
+            output_image="/home/borisef/projects/pytorch3D/data/output/debug_image.png"
+        )
+        projected_point = project_points(np.array(kpts3D[k]), camera_matrix, rvec, tvec)
+
+        print("Visibility:", visibility)
+        projected_point[0][0] = image_size[0] - projected_point[0][0]
+        projected_point[0][1] = image_size[1] - projected_point[0][1]
+        kpts3D[k] = [kpts3D[k], projected_point[0].tolist(),visibility, mycolors[i]]
+
+    print(kpts3D)
+    output_im_path_with_markers = "/home/borisef/projects/pytorch3D/data/output/rendered_image_markers.png"
+    #draw_keypoints(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
+    draw_keypoints_extended(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
+    #draw_keypoints_extended1(output_im_path,output_im_path_with_markers,kpts3D,draw_keypoint_name= True)
